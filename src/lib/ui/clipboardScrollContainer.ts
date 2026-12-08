@@ -218,8 +218,6 @@ export class ClipboardScrollContainer extends St.BoxLayout {
 	}
 
 	private insertOrMoveItem(item: ClipboardItem, search: boolean = true): void {
-		this.removePseudoclasses();
-
 		if (item.get_parent() === this) this.remove_child(item);
 
 		let i = 0;
@@ -326,12 +324,13 @@ export class ClipboardScrollContainer extends St.BoxLayout {
 		// Copy search query, but with SearchChange.Different to always force re-search
 		this._lastQuery = query.withChange(SearchChange.Different);
 
-		this.removePseudoclasses();
 		let focusChild: ClipboardItem | null = null;
+		let hadFocus = false;
 		let firstVisible: ClipboardItem | null = null;
 		for (const child of this.get_children()) {
 			if (child instanceof ClipboardItem) {
 				const hasFocus = child.has_key_focus();
+				hadFocus ||= hasFocus;
 				child.search(query);
 				if (hasFocus) focusChild = child;
 				if (child.visible && firstVisible === null) firstVisible = child;
@@ -343,7 +342,7 @@ export class ClipboardScrollContainer extends St.BoxLayout {
 			this.focusChild(focusChild, false);
 		} else if (this._lastFocus && this._lastFocus.visible) {
 			this.scrollToChild(this._lastFocus, false);
-		} else if (firstVisible !== null) {
+		} else if (hadFocus && firstVisible !== null) {
 			this.focusChild(firstVisible, false);
 		}
 	}
@@ -352,7 +351,6 @@ export class ClipboardScrollContainer extends St.BoxLayout {
 		if (!this._lastQuery) return;
 
 		const hasKeyFocus = item.has_key_focus();
-		this.removePseudoclasses();
 		item.search(this._lastQuery);
 		this.updateVisible();
 		if (hasKeyFocus && !item.visible) this.nextFocus(item, false);
@@ -449,8 +447,8 @@ export class ClipboardScrollContainer extends St.BoxLayout {
 		// Otherwise map navigation to tab navigation due to weird behavior for a larger number of items
 		const tabDirection =
 			direction === St.DirectionType.TAB_FORWARD ||
-			direction === St.DirectionType.RIGHT ||
-			direction === St.DirectionType.DOWN
+				direction === St.DirectionType.RIGHT ||
+				direction === St.DirectionType.DOWN
 				? St.DirectionType.TAB_FORWARD
 				: St.DirectionType.TAB_BACKWARD;
 		const res = super.vfunc_navigate_focus(from, tabDirection);

@@ -163,8 +163,11 @@ class ClipboardDialogHeader extends St.Widget {
 
 		this._headerLayout.enableCollapse = this.ext.settings.get_boolean('auto-hide-search');
 
-		this._headerVisible = !this._headerVisible || show;
-		this.notify('header-visible');
+		// Only notify on changes, since the dialog restyles all items when the header visibility changes
+		if (this._headerVisible !== show) {
+			this._headerVisible = show;
+			this.notify('header-visible');
+		}
 
 		const value = Number(show);
 		if (animate) {
@@ -252,7 +255,7 @@ class ClipboardDialogFooter extends St.BoxLayout {
 		'clear-history': { param_types: [GObject.TYPE_INT] },
 	},
 })
-export class ClipboardDialog extends St.Widget {
+export class ClipboardDialog extends Clutter.Actor {
 	private _grab: Clutter.Grab | null = null;
 	private _open: boolean = false;
 	private _closing: boolean = false;
@@ -429,6 +432,9 @@ export class ClipboardDialog extends St.Widget {
 
 		this._updateCursor = false;
 		this._nextCursor = this._cursor;
+
+		// Capture whether the focused application is a terminal
+		this.ext.clipboardManager?.savePasteTarget();
 
 		const grab = Main.pushModal(this, { actionMode: Shell.ActionMode.SYSTEM_MODAL }) as Clutter.Grab;
 		// GNOME 50 (Mutter 18) removed get_seat_state()/GrabState in favor of is_revoked()
@@ -819,6 +825,15 @@ export class ClipboardDialog extends St.Widget {
 		// Trigger search
 		if (!event.has_control_modifier() && this.shouldTriggerSearch(key)) {
 			this._header.searchEntry.clutter_text.grab_key_focus();
+			if (VERSION >= 51) {
+				for (const action of this._header.searchEntry.clutter_text.get_actions()) {
+					if (action instanceof Clutter.KeyController) {
+						action.vfunc_handle_event(event);
+					}
+				}
+				return Clutter.EVENT_STOP;
+			}
+
 			return this._header.searchEntry.clutter_text.event(event, false);
 		}
 
